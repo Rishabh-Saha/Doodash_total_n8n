@@ -1,0 +1,290 @@
+{
+  "name": "Doordash total",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "getAll",
+        "simple": false,
+        "filters": {
+          "q": "from: no-reply@doordash.com \"Order Confirmation\"",
+          "receivedAfter": "={{ $today.startOf('month') }}",
+          "receivedBefore": "={{ $today.plus(1 'days') }}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -64,
+        80
+      ],
+      "id": "3f22a3a4-5890-4cc6-99c3-8e9ceb5b0ed1",
+      "name": "Get many messages",
+      "webhookId": "[REDACTED]",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "[REDACTED]",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Method 3: Simple and direct approach\nfunction extractTotal(html) {\n  const match = html.match(/Total:\\s*CA\\$(\\d+\\.\\d+)/);\n  if (match) {\n    return Math.round(parseFloat(match[1]) * 100); // Returns 2258 (cents)\n  }\n  return null;\n}\n\n// Usage example:\nconst htmlContent = $input.first().json.html;\nconst totalInCents = extractTotal(htmlContent);\nif (totalInCents) {\n  return { Total: Number((totalInCents / 100).toFixed(2)) };\n}\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        352,
+        208
+      ],
+      "id": "b603bf01-50a6-4f9f-8699-cd37a67f8a42",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "fieldsToSummarize": {
+          "values": [
+            {
+              "aggregation": "sum",
+              "field": "Total"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.summarize",
+      "typeVersion": 1.1,
+      "position": [
+        384,
+        64
+      ],
+      "id": "36623be4-c67c-40ca-bd32-38c178d2b098",
+      "name": "Summarize"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        144,
+        80
+      ],
+      "id": "6ed240ff-f797-4188-9cbb-2b1bdf4d5e15",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "chatId": "[REDACTED]",
+        "text": "=Your doordash total for the month is {{ $json.sum_Total }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        592,
+        64
+      ],
+      "id": "99739294-b512-404b-a83f-bba61307710e",
+      "name": "Send a text message",
+      "webhookId": "[REDACTED]",
+      "credentials": {
+        "telegramApi": {
+          "id": "[REDACTED]",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "months",
+              "triggerAtDayOfMonth": 30
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -480,
+        -48
+      ],
+      "id": "b6119188-8b53-4ae5-90d3-e6d31e51e7ac",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "chatIds": "[REDACTED]"
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -464,
+        240
+      ],
+      "id": "5fd72b44-b96a-4387-89d6-ae93f887e034",
+      "name": "Telegram Trigger",
+      "webhookId": "[REDACTED]",
+      "credentials": {
+        "telegramApi": {
+          "id": "[REDACTED]",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2fbbc06e-1ae6-4859-be69-8324850d0b6a",
+              "leftValue": "={{ $json.message.from.first_name }}",
+              "rightValue": "Rishabh",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "e58ef917-a50c-4eed-9ab4-1ab2d238d32a",
+              "leftValue": "={{ $json.message.text }}",
+              "rightValue": "/doordash",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -304,
+        240
+      ],
+      "id": "b2042016-7ddb-43e6-a88a-61cd2df5781a",
+      "name": "If"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Get many messages": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Summarize",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "[REDACTED]"
+  },
+  "versionId": "[REDACTED]",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "[REDACTED]"
+  },
+  "id": "[REDACTED]",
+  "tags": []
+}
